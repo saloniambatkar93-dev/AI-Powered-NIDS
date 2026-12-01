@@ -1,0 +1,31 @@
+# Train a model first (see README), so ./models/nids_model.joblib exists.
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/nids.db}
+      NIDS_MODEL_PATH: /app/models/nids_model.joblib
+    volumes:
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./reports:/app/reports
+  dashboard:
+    build: .
+    command: ["streamlit", "run", "src/nids/dashboard/app.py", "--server.port=8501", "--server.address=0.0.0.0"]
+    ports: ["8501:8501"]
+    environment:
+      NIDS_API_URL: http://api:8000
+    depends_on: [api]
+  # Optional: docker compose --profile postgres up
+  # then set DATABASE_URL=postgresql+psycopg2://nids:<password>@postgres:5432/nids (install psycopg2-binary)
+  postgres:
+    image: postgres:16
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes: [pgdata:/var/lib/postgresql/data]
+volumes:
+  pgdata:
